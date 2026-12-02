@@ -3,11 +3,12 @@ import {
   getContributors,
   refresh,
 } from "../controllers/contributors.controller";
-import auth from "../middlewares/auth.middleware";
+import { requireAdminWrite } from "../middlewares/admin-auth.middleware";
+import { publicRateLimit } from "../middlewares/rate-limit.middleware";
 
 const router = Router();
 
-router.get("/", getContributors);
-router.post("/refresh", auth.requireAdmin, refresh);
+router.get("/", publicRateLimit, getContributors);
+router.post("/refresh", ...requireAdminWrite, refresh);
 
 export default router;
