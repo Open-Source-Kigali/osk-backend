@@ -1,14 +1,28 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import app from "../app";
+import { UserRole } from "../generated/prisma/client";
 
 vi.mock("../services/partner.service");
+vi.mock("../services/auth.service");
 vi.mock("../utils/cloudinary-upload");
 
 import partnerService from "../services/partner.service";
+import authService from "../services/auth.service";
 import { destroyImage, uploadBuffer } from "../utils/cloudinary-upload";
 
-const ADMIN_KEY = "test-admin-key";
+// Admin writes need a trusted Origin, a session cookie and a CSRF token.
+const adminHeaders = {
+  Origin: "http://localhost:5173",
+  Cookie: "osk_session=test-session-token",
+  "X-CSRF-Token": "test-csrf-token",
+};
+
+// Uploads are checked by file signature, so the fixture must be a real PNG.
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
 
 const mockPartner = {
   id: "1",
@@ -23,7 +37,23 @@ const mockPartner = {
   updatedAt: new Date("2026-01-01T00:00:00.000Z"),
 };
 
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(authService.getSessionUser).mockResolvedValue({
+    user: {
+      id: "admin-1",
+      name: "Admin",
+      email: "admin@example.com",
+      role: UserRole.ADMIN,
+    },
+    session: {
+      id: "session-1",
+      userId: "admin-1",
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+    },
+  });
+  vi.mocked(authService.verifyCsrfToken).mockResolvedValue(true);
+});
 
 describe("GET /api/partners", () => {
   it("returns all partners", async () => {
@@ -69,7 +99,7 @@ describe("POST /api/partners", () => {
   it("returns 400 when no logo file is provided", async () => {
     const res = await request(app)
       .post("/api/partners")
-      .set("x-api-key", ADMIN_KEY)
+      .set(adminHeaders)
       .send({ name: "OSK" });
 
     expect(res.status).toBe(400);
@@ -86,13 +116,13 @@ describe("POST /api/partners", () => {
 
     const res = await request(app)
       .post("/api/partners")
-      .set("x-api-key", ADMIN_KEY)
+      .set(adminHeaders)
       .field("name", "OSK")
       .field("websiteUrl", "https://example.com")
       .field("description", "Open-source community")
       .field("email", "partners@example.com")
       .field("partnershipReason", "Support open source")
-      .attach("file", Buffer.from("logo"), {
+      .attach("file", PNG, {
         filename: "logo.png",
         contentType: "image/png",
       });
@@ -119,13 +149,13 @@ describe("POST /api/partners", () => {
     );
     const res = await request(app)
       .post("/api/partners")
-      .set("x-api-key", ADMIN_KEY)
+      .set(adminHeaders)
       .field("name", "OSK")
       .field("websiteUrl", "https://example.com")
       .field("description", "Open-source community")
       .field("email", "partners@example.com")
       .field("partnershipReason", "Support open source")
-      .attach("file", Buffer.from("logo"), {
+      .attach("file", PNG, {
         filename: "logo.png",
         contentType: "image/png",
       });
@@ -141,7 +171,7 @@ describe("PUT /api/partners/:id", () => {
 
     const res = await request(app)
       .put("/api/partners/unknown")
-      .set("x-api-key", ADMIN_KEY)
+      .set(adminHeaders)
       .send({ name: "Updated OSK" });
 
     expect(res.status).toBe(404);
@@ -166,9 +196,9 @@ describe("PUT /api/partners/:id", () => {
 
     const res = await request(app)
       .put("/api/partners/1")
-      .set("x-api-key", ADMIN_KEY)
+      .set(adminHeaders)
       .field("name", "Updated OSK")
-      .attach("file", Buffer.from("logo"), {
+      .attach("file", PNG, {
         filename: "logo.png",
         contentType: "image/png",
       });
@@ -195,8 +225,8 @@ describe("PUT /api/partners/:id", () => {
     );
     const res = await request(app)
       .put("/api/partners/1")
-      .set("x-api-key", ADMIN_KEY)
-      .attach("file", Buffer.from("logo"), {
+      .set(adminHeaders)
+      .attach("file", PNG, {
         filename: "logo.png",
         contentType: "image/png",
       });
@@ -212,7 +242,7 @@ describe("DELETE /api/partners/:id", () => {
 
     const res = await request(app)
       .delete("/api/partners/unknown")
-      .set("x-api-key", ADMIN_KEY);
+      .set(adminHeaders);
 
     expect(res.status).toBe(404);
     expect(res.body.message).toBe("Partner not found");
@@ -224,9 +254,7 @@ describe("DELETE /api/partners/:id", () => {
     );
     vi.mocked(partnerService.deletePartner).mockResolvedValue(mockPartner);
 
-    const res = await request(app)
-      .delete("/api/partners/1")
-      .set("x-api-key", ADMIN_KEY);
+    const res = await request(app).delete("/api/partners/1").set(adminHeaders);
 
     expect(res.status).toBe(204);
     expect(partnerService.deletePartner).toHaveBeenCalledWith("1");
