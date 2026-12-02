@@ -15,13 +15,44 @@ import {
 const FOLDER = "open-source-kigali/projects";
 
 async function findAllProjects(
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction,
 ) {
   try {
-    const featured = _req.query.featured === "true" ? true : undefined;
-    const projects = await projectService.findAllProjects(featured);
+    const featured = req.query.featured === "true" ? true : undefined;
+    const categoryQuery = req.query.category;
+
+    const limit = Number.parseInt(req.query.limit as string, 10);
+    const page = Number.parseInt(req.query.page as string, 10);
+
+    const finalLimit = Number.isInteger(limit) && limit > 0 ? limit : 10;
+    const finalPage = Number.isInteger(page) && page >= 0 ? page : 1;
+
+    let category: string | undefined;
+    if (categoryQuery !== undefined) {
+      if (typeof categoryQuery !== "string") {
+        return response.failure(res, "category must be a string", 400);
+      }
+
+      const trimmedCategory = categoryQuery.trim();
+      if (!trimmedCategory) {
+        return response.failure(
+          res,
+          "category must be a non-empty string",
+          400,
+        );
+      }
+
+      category = trimmedCategory;
+    }
+
+    const projects = await projectService.findAllProjects(
+      finalLimit,
+      finalPage,
+      featured,
+      category,
+    );
     response.success(res, projects, 200, "Projects retrieved successfully");
   } catch (err) {
     next(err);
