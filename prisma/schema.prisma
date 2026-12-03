@@ -202,3 +202,17 @@ model PageView {
 
   @@index([createdAt])
 }
+
+model Photo {
+  id            String   @id @default(uuid())
+  imageUrl      String
+  imagePublicId String
+  alt           String
+  focusX        Float    @default(0.5)
+  focusY        Float    @default(0.5)
+  position      Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([position])
+}
