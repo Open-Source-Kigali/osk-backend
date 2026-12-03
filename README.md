@@ -37,18 +37,22 @@ The server runs on `http://localhost:3000` by default.
 
 See `.env.example` for the full list.
 
-| Variable                | Required             | Description                                                     |
-| ----------------------- | -------------------- | --------------------------------------------------------------- |
-| `PORT`                  | no                   | Server port (default `3000`)                                    |
-| `NODE_ENV`              | no                   | `development` or `production`                                   |
-| `DATABASE_URL`          | yes                  | PostgreSQL connection string                                    |
-| `ADMIN_API_KEY`         | yes                  | Shared key for admin-only endpoints; sent as `x-api-key` header |
-| `REDIS_URL`             | in production        | Redis connection string used by rate limiting                   |
-| `CORS_ORIGINS`          | yes                  | Comma-separated list of allowed origins                         |
-| `CLOUDINARY_CLOUD_NAME` | for uploads          | Cloudinary cloud name                                           |
-| `CLOUDINARY_API_KEY`    | for uploads          | Cloudinary API key                                              |
-| `CLOUDINARY_API_SECRET` | for uploads          | Cloudinary API secret                                           |
-| `GITHUB_TOKEN`          | for projects refresh | Fine-grained PAT with public repo read                          |
+| Variable                  | Required             | Description                                                   |
+| ------------------------- | -------------------- | ------------------------------------------------------------- |
+| `PORT`                    | no                   | Server port (default `3000`)                                  |
+| `NODE_ENV`                | no                   | `development` or `production`                                 |
+| `DATABASE_URL`            | yes                  | PostgreSQL connection string                                  |
+| `ADMIN_API_KEY`           | no (legacy)          | Unused by HTTP admin routes after Phase 3 session auth        |
+| `SESSION_TTL_SECONDS`     | no                   | Admin session lifetime in seconds (default `28800`)           |
+| `SESSION_COOKIE_SAMESITE` | no                   | `lax` (default), `strict`, or `none`                          |
+| `SESSION_COOKIE_SECURE`   | no                   | Forced `true` in production; optional override in development |
+| `REDIS_URL`               | in production        | Redis connection string used by rate limiting                 |
+| `CORS_ORIGINS`            | yes                  | Comma-separated list of allowed origins                       |
+| `CLOUDINARY_CLOUD_NAME`   | for uploads          | Cloudinary cloud name                                         |
+| `CLOUDINARY_API_KEY`      | for uploads          | Cloudinary API key                                            |
+| `CLOUDINARY_API_SECRET`   | for uploads          | Cloudinary API secret                                         |
+| `GITHUB_TOKEN`            | for projects refresh | Fine-grained PAT with public repo read                        |
+| `STATS_MEMBERS_OFFSET`.   | no                   | Number of members who joined before the API existed           |
 
 </details>
 
@@ -107,11 +111,13 @@ docs/
 
 ## API Documentation
 
-Admin-only endpoints require an `x-api-key` header matching `ADMIN_API_KEY`.
+Admin-only endpoints require a cookie session from `POST /api/auth/login`. State-changing admin requests also need the `X-CSRF-Token` header and a trusted `Origin`.
+
+Public review reads return approved testimonials only. New submissions stay pending until an admin approves or rejects them at `/api/admin/reviews`.
 
 [![Launch Swagger UI](https://img.shields.io/badge/Swagger%20UI-Launch%20API%20Docs-85EA2D?style=for-the-badge&logo=swagger&logoColor=black)](http://localhost:3000/api/docs)
 
-The interactive Swagger UI should be available at `http://localhost:3000/api/docs` once the server is running. The underlying spec lives at [`docs/openapi.yaml`](./docs/openapi.yaml). Admin-only endpoints require an `x-api-key` header matching `ADMIN_API_KEY`.
+The interactive Swagger UI should be available at `http://localhost:3000/api/docs` once the server is running. The underlying spec lives at [`docs/openapi.yaml`](./docs/openapi.yaml).
 
 ### Quick examples
 
@@ -231,7 +237,7 @@ Contributions are welcome. Please read [CONTRIBUTING.md](./CONTRIBUTING.md) for 
 
 [![](https://contrib.rocks/image?repo=Open-Source-Kigali/osk-backend)](https://github.com/Open-Source-Kigali/osk-backend/graphs/contributors)
 
-Everyone who contributes to this repo gets listed on the OSK website. To add yourself, open a pull request that adds your GitHub username to [`CONTRIBUTORS.md`](./CONTRIBUTORS.md). The `GET /api/contributors` endpoint reads that file, fetches each person's public GitHub profile, and returns the data the frontend uses to render the contributors section.
+Everyone who contributes to this repo is listed on the OSK website. The contributors list is sourced directly from the GitHub API — the `GET /api/contributors` endpoint returns each contributor's public GitHub profile, and administrators can refresh the cached data with `POST /api/contributors/refresh`.
 
 ## License
 
