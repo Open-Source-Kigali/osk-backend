@@ -5,11 +5,13 @@ import { UserRole } from "../generated/prisma/client";
 
 vi.mock("../services/partner.service");
 vi.mock("../services/auth.service");
-vi.mock("../utils/cloudinary-upload");
+vi.mock("../services/cloudinary.service", () => ({
+  default: { uploadBuffer: vi.fn(), destroyImage: vi.fn() },
+}));
 
 import partnerService from "../services/partner.service";
 import authService from "../services/auth.service";
-import { destroyImage, uploadBuffer } from "../utils/cloudinary-upload";
+import cloudinaryService from "../services/cloudinary.service";
 
 // Admin writes need a trusted Origin, a session cookie and a CSRF token.
 const adminHeaders = {
@@ -108,7 +110,7 @@ describe("POST /api/partners", () => {
   });
 
   it("creates a partner with its uploaded logo", async () => {
-    vi.mocked(uploadBuffer).mockResolvedValue({
+    vi.mocked(cloudinaryService.uploadBuffer).mockResolvedValue({
       secure_url: "https://example.com/new-logo.png",
       public_id: "partners/new-logo",
     });
@@ -140,7 +142,7 @@ describe("POST /api/partners", () => {
   });
 
   it("removes the uploaded logo when creating the partner fails", async () => {
-    vi.mocked(uploadBuffer).mockResolvedValue({
+    vi.mocked(cloudinaryService.uploadBuffer).mockResolvedValue({
       secure_url: "https://example.com/new-logo.png",
       public_id: "partners/new-logo",
     });
@@ -161,7 +163,9 @@ describe("POST /api/partners", () => {
       });
 
     expect(res.status).toBe(500);
-    expect(destroyImage).toHaveBeenCalledWith("partners/new-logo");
+    expect(cloudinaryService.destroyImage).toHaveBeenCalledWith(
+      "partners/new-logo",
+    );
   });
 });
 
@@ -188,7 +192,7 @@ describe("PUT /api/partners/:id", () => {
     vi.mocked(partnerService.findPartnerByIdInternal).mockResolvedValue(
       mockPartner,
     );
-    vi.mocked(uploadBuffer).mockResolvedValue({
+    vi.mocked(cloudinaryService.uploadBuffer).mockResolvedValue({
       secure_url: "https://example.com/new-logo.png",
       public_id: "partners/new-logo",
     });
@@ -209,14 +213,16 @@ describe("PUT /api/partners/:id", () => {
       logoUrl: "https://example.com/new-logo.png",
       logoPublicId: "partners/new-logo",
     });
-    expect(destroyImage).toHaveBeenCalledWith("partners/old-logo");
+    expect(cloudinaryService.destroyImage).toHaveBeenCalledWith(
+      "partners/old-logo",
+    );
   });
 
   it("removes the replacement logo when updating the partner fails", async () => {
     vi.mocked(partnerService.findPartnerByIdInternal).mockResolvedValue(
       mockPartner,
     );
-    vi.mocked(uploadBuffer).mockResolvedValue({
+    vi.mocked(cloudinaryService.uploadBuffer).mockResolvedValue({
       secure_url: "https://example.com/new-logo.png",
       public_id: "partners/new-logo",
     });
@@ -232,7 +238,9 @@ describe("PUT /api/partners/:id", () => {
       });
 
     expect(res.status).toBe(500);
-    expect(destroyImage).toHaveBeenCalledWith("partners/new-logo");
+    expect(cloudinaryService.destroyImage).toHaveBeenCalledWith(
+      "partners/new-logo",
+    );
   });
 });
 
@@ -258,6 +266,8 @@ describe("DELETE /api/partners/:id", () => {
 
     expect(res.status).toBe(204);
     expect(partnerService.deletePartner).toHaveBeenCalledWith("1");
-    expect(destroyImage).toHaveBeenCalledWith("partners/old-logo");
+    expect(cloudinaryService.destroyImage).toHaveBeenCalledWith(
+      "partners/old-logo",
+    );
   });
 });
