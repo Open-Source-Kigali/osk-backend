@@ -97,10 +97,7 @@ export function detectRasterImage(buffer: Buffer): RasterImageMimeType | null {
 
 const parser = multer({
   storage: multer.memoryStorage(),
-  // Busboy emits "limit" when the buffered size reaches this value, so a file
-  // of exactly MAX_IMAGE_UPLOAD_BYTES would be rejected. One extra byte keeps
-  // the documented 5 MB maximum inclusive.
-  limits: { fileSize: MAX_IMAGE_UPLOAD_BYTES + 1 },
+  limits: { fileSize: MAX_IMAGE_UPLOAD_BYTES },
   fileFilter(_req, file, cb) {
     if (isAllowedImageLabel(file.mimetype)) {
       cb(null, true);
