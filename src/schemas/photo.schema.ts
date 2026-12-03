@@ -17,7 +17,7 @@ export const updatePhotoSchema = z
   .partial();
 
 export const reorderPhotosSchema = z.object({
-  ids: z.array(z.string().uuid()).min(1),
+  ids: z.array(z.string().uuid()).min(1).max(200),
 });
 
 export type CreatePhotoInput = z.infer<typeof createPhotoSchema>;

@@ -1,9 +1,17 @@
 import { prisma } from "../config/prisma";
 import { Partner } from "../generated/prisma/client";
 
+// Contact details and the private pitch are for the core team, not the public list.
+const PUBLIC_OMIT = {
+  logoPublicId: true,
+  email: true,
+  partnershipReason: true,
+} as const;
+
 async function findAllPartners() {
   return prisma.partner.findMany({
     orderBy: { name: "asc" },
+    omit: PUBLIC_OMIT,
   });
 }
 
@@ -16,7 +24,7 @@ async function addPartner(
 async function findPartnerById(id: string) {
   return prisma.partner.findUnique({
     where: { id },
-    omit: { logoPublicId: true },
+    omit: PUBLIC_OMIT,
   });
 }
 
