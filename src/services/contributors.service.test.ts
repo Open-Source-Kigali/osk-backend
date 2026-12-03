@@ -20,7 +20,6 @@ const ghMock = vi.mocked(gh);
 const readFileMock = vi.mocked(fs.readFile);
 const writeFileMock = vi.mocked(fs.writeFile);
 
-// Minimal Response-like objects: the service only reads `.json()`.
 const contributorsResponse = (logins: string[]): Response =>
   ({
     json: () => Promise.resolve(logins.map((login) => ({ login }))),
