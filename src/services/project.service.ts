@@ -2,7 +2,12 @@ import { prisma } from "../config/prisma";
 import { Prisma, Project } from "../generated/prisma/client";
 import { RepoSnapshot } from "./github.service";
 
-async function findAllProjects(featured?: boolean, category?: string) {
+async function findAllProjects(
+  limit: number = 10,
+  page: number = 1,
+  featured?: boolean,
+  category?: string,
+) {
   const where: Prisma.ProjectWhereInput = {};
 
   if (featured !== undefined) {
@@ -10,12 +15,16 @@ async function findAllProjects(featured?: boolean, category?: string) {
   }
 
   if (category) {
-    where.category = { equals: category };
+    where.category = { equals: category, mode: "insensitive" };
   }
+
+  const skip = (page - 1) * limit;
 
   return prisma.project.findMany({
     where: Object.keys(where).length > 0 ? where : undefined,
     orderBy: { createdAt: "desc" },
+    skip,
+    take: limit,
     omit: { imagePublicId: true },
   });
 }
