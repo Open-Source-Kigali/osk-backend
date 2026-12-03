@@ -13,8 +13,6 @@ const OSK_REPOS = [
   "HeathTech",
 ];
 
-
-
 const BOT_SUFFIX = "[bot]";
 
 async function getContributorsCount(): Promise<number> {

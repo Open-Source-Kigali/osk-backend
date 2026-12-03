@@ -129,7 +129,6 @@ describe("getStats database stats", () => {
 
     const stats = await statsService.getStats();
 
-
     expect(stats.members).toBe(175);
     expect(stats.projects).toBe(7);
     expect(stats.events).toBe(3);
