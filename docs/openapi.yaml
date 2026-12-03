@@ -48,6 +48,7 @@ servers:
 
 tags:
   - name: Health
+  - name: Insights
   - name: Auth
   - name: Members
   - name: Events
@@ -1191,6 +1192,47 @@ paths:
         "409": { $ref: "#/components/responses/Conflict" }
         "500": { $ref: "#/components/responses/InternalError" }
 
+  /visits:
+    post:
+      tags: [Insights]
+      summary: Record a page view
+      description: >
+        Called by the site on each route change. Requires a trusted Origin and shares the public rate limit.
+        No IP or user agent is stored; visitors are counted with a hash that rotates daily. Bots are ignored.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path]
+              properties:
+                path:
+                  {
+                    type: string,
+                    example: /projects,
+                    description: Must start with /. Query strings are dropped.,
+                  }
+                referrer:
+                  {
+                    type: string,
+                    nullable: true,
+                    description: Only the host is kept.,
+                  }
+      responses:
+        "204": { description: Recorded, or ignored as a bot }
+        "400": { description: Invalid path }
+        "403": { description: Origin not allowed }
+  /admin/insights:
+    get:
+      tags: [Insights]
+      summary: Admin dashboard metrics
+      description: Traffic for the last 30 days, community growth, inbox backlog, upcoming events and repo health.
+      security:
+        - sessionCookie: []
+      responses:
+        "200": { description: Insights fetched successfully }
+        "401": { description: No valid admin session }
   /stats:
     get:
       tags: [Stats]

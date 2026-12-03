@@ -11,6 +11,7 @@ import adminReviewRoutes from "./admin-review.routes";
 import contributorsRoutes from "./contributors.routes";
 import statsRoutes from "./stats.routes";
 import visitRoutes from "./visit.routes";
+import insightsRoutes from "./insights.routes";
 
 const router = Router();
 
@@ -26,5 +27,6 @@ router.use("/admin/reviews", adminReviewRoutes);
 router.use("/contributors", contributorsRoutes);
 router.use("/stats", statsRoutes);
 router.use("/visits", visitRoutes);
+router.use("/admin/insights", insightsRoutes);
 
 export default router;
