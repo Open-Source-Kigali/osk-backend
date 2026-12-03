@@ -76,8 +76,6 @@ describe("refreshContributors", () => {
   });
 
   it("deduplicates contributor logins", async () => {
-    // The repo contributors endpoint can list a login more than once; the
-    // service must fetch its profile only once.
     ghMock
       .mockResolvedValueOnce(contributorsResponse(["alice", "alice", "bob"]))
       .mockResolvedValueOnce(userResponse({ login: "alice" }))
