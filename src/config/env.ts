@@ -1,5 +1,4 @@
 import dotenv from "dotenv";
-import {env} from "../config/env";
 
 dotenv.config();
 
