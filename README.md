@@ -52,6 +52,7 @@ See `.env.example` for the full list.
 | `CLOUDINARY_API_KEY`      | for uploads          | Cloudinary API key                                            |
 | `CLOUDINARY_API_SECRET`   | for uploads          | Cloudinary API secret                                         |
 | `GITHUB_TOKEN`            | for projects refresh | Fine-grained PAT with public repo read                        |
+| `STATS_MEMBERS_OFFSET`.   | no                   | Number of members who joined before the API existed           |
 
 </details>
 
