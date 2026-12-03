@@ -38,6 +38,7 @@ describe("findAllPartners", () => {
 
     expect(prismaMock.partner.findMany).toHaveBeenCalledWith({
       orderBy: { name: "asc" },
+      omit: { logoPublicId: true, email: true, partnershipReason: true },
     });
     expect(result).toEqual([mockPartner]);
   });
@@ -61,14 +62,14 @@ describe("addPartner", () => {
 });
 
 describe("findPartnerById", () => {
-  it("returns the partner when found, omitting logoPublicId", async () => {
+  it("returns the partner when found, omitting private fields", async () => {
     prismaMock.partner.findUnique.mockResolvedValue(mockPublicPartner as never);
 
     const result = await partnerService.findPartnerById("1");
 
     expect(prismaMock.partner.findUnique).toHaveBeenCalledWith({
       where: { id: "1" },
-      omit: { logoPublicId: true },
+      omit: { logoPublicId: true, email: true, partnershipReason: true },
     });
     expect(result).toEqual(mockPublicPartner);
   });
