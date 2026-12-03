@@ -8,14 +8,12 @@ vi.mock("../services/auth.service");
 import eventService from "../services/event.service";
 import authService from "../services/auth.service";
 
-// Admin writes need a trusted Origin, a session cookie and a CSRF token.
 const adminHeaders = {
   Origin: "http://localhost:5173",
   Cookie: "osk_session=test-session-token",
   "X-CSRF-Token": "test-csrf-token",
 };
 
-// Uploads are checked by file signature, so the fixture must be a real PNG.
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
   "base64",
