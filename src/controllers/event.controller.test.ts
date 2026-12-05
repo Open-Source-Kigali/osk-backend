@@ -1,9 +1,23 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import request from "supertest";
 import app from "../app";
+import { UserRole } from "../generated/prisma/client";
 
 vi.mock("../services/event.service");
+vi.mock("../services/auth.service");
 import eventService from "../services/event.service";
+import authService from "../services/auth.service";
+
+const adminHeaders = {
+  Origin: "http://localhost:5173",
+  Cookie: "osk_session=test-session-token",
+  "X-CSRF-Token": "test-csrf-token",
+};
+
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
 
 const mockEvent = {
   id: "1",
@@ -27,7 +41,23 @@ const mockEvent = {
   updatedAt: new Date(),
 };
 
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(authService.getSessionUser).mockResolvedValue({
+    user: {
+      id: "admin-1",
+      name: "Admin",
+      email: "admin@example.com",
+      role: UserRole.ADMIN,
+    },
+    session: {
+      id: "session-1",
+      userId: "admin-1",
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+    },
+  });
+  vi.mocked(authService.verifyCsrfToken).mockResolvedValue(true);
+});
 
 describe("GET /api/events", () => {
   it("returns 200 and filters featured events when featured=true is provided", async () => {
@@ -51,5 +81,35 @@ describe("GET /api/events", () => {
     expect(vi.mocked(eventService.findAllEvents)).toHaveBeenCalledWith(
       undefined,
     );
+  });
+});
+
+describe("POST /api/events", () => {
+  it("preserves the image-file validation", async () => {
+    const res = await request(app)
+      .post("/api/events")
+      .set(adminHeaders)
+      .field("title", "OSK Meetup");
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toBe("Image file is required");
+  });
+
+  it("validates missing required fields with the event schema", async () => {
+    const res = await request(app)
+      .post("/api/events")
+      .set(adminHeaders)
+      .field("description", "An open-source meetup")
+      .field("category", "community")
+      .field("location", "Kigali")
+      .field("date", "2026-06-01T10:00:00.000Z")
+      .attach("file", PNG, {
+        filename: "event.png",
+        contentType: "image/png",
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toContain("title:");
+    expect(res.body.message).not.toContain("Missing required field");
   });
 });
