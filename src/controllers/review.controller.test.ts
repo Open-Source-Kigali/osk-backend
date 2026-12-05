@@ -34,7 +34,7 @@ vi.mock("../utils/cloudinary-upload", () => ({
 import app from "../app";
 import reviewService from "../services/review.service";
 import authService from "../services/auth.service";
-import { uploadBuffer } from "../utils/cloudinary-upload";
+import { destroyImage, uploadBuffer } from "../utils/cloudinary-upload";
 import { UNSUPPORTED_IMAGE_TYPE_MESSAGE } from "../middlewares/upload.middleware";
 
 const ORIGIN = "http://localhost:5173";
@@ -116,9 +116,36 @@ describe("GET /api/reviews", () => {
     expect(JSON.stringify(res.body)).not.toMatch(/PENDING|REJECTED|reviewedBy/);
     expect(reviewService.findApprovedReviews).toHaveBeenCalledOnce();
   });
+
+  it("returns 500 when finding reviews fails", async () => {
+    vi.mocked(reviewService.findApprovedReviews).mockRejectedValue(
+      new Error("Database error"),
+    );
+
+    const res = await request(app).get("/api/reviews");
+
+    expect(res.status).toBe(500);
+    expect(res.body.success).toBe(false);
+    expect(res.body.message).toBe("Internal Server Error");
+  });
 });
 
 describe("GET /api/reviews/:id", () => {
+  it("returns 200 when the approved review exists", async () => {
+    vi.mocked(reviewService.findApprovedReviewById).mockResolvedValue(
+      approvedReview,
+    );
+
+    const res = await request(app).get("/api/reviews/review-2");
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.id).toBe(approvedReview.id);
+    expect(reviewService.findApprovedReviewById).toHaveBeenCalledWith(
+      "review-2",
+    );
+  });
+
   it("hides reviews that are not approved", async () => {
     vi.mocked(reviewService.findApprovedReviewById).mockResolvedValue(null);
 
@@ -175,6 +202,40 @@ describe("POST /api/reviews", () => {
     );
     expect(reviewService.addReview).not.toHaveBeenCalled();
     expect(uploadBuffer).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 when no profile image is provided", async () => {
+    const res = await request(app).post("/api/reviews").send({
+      name: "Aline",
+      role: "Contributor",
+      message: "OSK helped me ship.",
+    });
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+    expect(res.body.message).toBe("Profile image file is required");
+    expect(uploadBuffer).not.toHaveBeenCalled();
+    expect(reviewService.addReview).not.toHaveBeenCalled();
+  });
+
+  it("removes the uploaded image when creating a review fails", async () => {
+    vi.mocked(uploadBuffer).mockResolvedValue({
+      secure_url: "https://example.com/aline.png",
+      public_id: "reviews/aline",
+    });
+    vi.mocked(reviewService.addReview).mockRejectedValue(
+      new Error("Database error"),
+    );
+
+    const res = await request(app)
+      .post("/api/reviews")
+      .field("name", "Aline")
+      .field("role", "Contributor")
+      .field("message", "OSK helped me ship.")
+      .attach("file", PNG, { filename: "aline.png", contentType: "image/png" });
+
+    expect(res.status).toBe(500);
+    expect(destroyImage).toHaveBeenCalledWith("reviews/aline");
   });
 
   it("keeps rejecting unsupported uploads such as SVG", async () => {
@@ -490,6 +551,54 @@ describe("PUT /api/reviews/:id", () => {
     });
     expect(res.body.data.status).toBe(ReviewStatus.PENDING);
   });
+
+  it("returns 404 when updating a review that does not exist", async () => {
+    mockValidAdminSession();
+    vi.mocked(reviewService.findReviewById).mockResolvedValue(null);
+
+    const res = await request(app)
+      .put("/api/reviews/missing")
+      .set("Origin", ORIGIN)
+      .set("Cookie", SESSION_COOKIE)
+      .set("X-CSRF-Token", CSRF_TOKEN)
+      .send({ name: "Updated Name" });
+
+    expect(res.status).toBe(404);
+    expect(res.body.success).toBe(false);
+    expect(res.body.message).toBe("Review not found");
+    expect(reviewService.updateReview).not.toHaveBeenCalled();
+  });
+
+  it("replaces the image and deletes the old image", async () => {
+    mockValidAdminSession();
+    vi.mocked(reviewService.findReviewById).mockResolvedValue(pendingReview);
+    vi.mocked(uploadBuffer).mockResolvedValue({
+      secure_url: "https://example.com/new-profile.png",
+      public_id: "reviews/new-profile",
+    });
+    vi.mocked(reviewService.updateReview).mockResolvedValue({
+      ...pendingReview,
+      profileUrl: "https://example.com/new-profile.png",
+      profilePublicId: "reviews/new-profile",
+    });
+
+    const res = await request(app)
+      .put("/api/reviews/review-1")
+      .set("Origin", ORIGIN)
+      .set("Cookie", SESSION_COOKIE)
+      .set("X-CSRF-Token", CSRF_TOKEN)
+      .attach("file", PNG, {
+        filename: "new-profile.png",
+        contentType: "image/png",
+      });
+
+    expect(res.status).toBe(200);
+    expect(reviewService.updateReview).toHaveBeenCalledWith("review-1", {
+      profileUrl: "https://example.com/new-profile.png",
+      profilePublicId: "reviews/new-profile",
+    });
+    expect(destroyImage).toHaveBeenCalledWith(pendingReview.profilePublicId);
+  });
 });
 
 describe("DELETE /api/reviews/:id", () => {
@@ -499,6 +608,38 @@ describe("DELETE /api/reviews/:id", () => {
       .set("Origin", ORIGIN);
 
     expect(res.status).toBe(401);
+    expect(reviewService.deleteReview).not.toHaveBeenCalled();
+  });
+
+  it("returns 204 and deletes the review image", async () => {
+    mockValidAdminSession();
+    vi.mocked(reviewService.findReviewById).mockResolvedValue(pendingReview);
+    vi.mocked(reviewService.deleteReview).mockResolvedValue(pendingReview);
+
+    const res = await request(app)
+      .delete("/api/reviews/review-1")
+      .set("Origin", ORIGIN)
+      .set("Cookie", SESSION_COOKIE)
+      .set("X-CSRF-Token", CSRF_TOKEN);
+
+    expect(res.status).toBe(204);
+    expect(reviewService.deleteReview).toHaveBeenCalledWith("review-1");
+    expect(destroyImage).toHaveBeenCalledWith(pendingReview.profilePublicId);
+  });
+
+  it("returns 404 when deleting a review that does not exist", async () => {
+    mockValidAdminSession();
+    vi.mocked(reviewService.findReviewById).mockResolvedValue(null);
+
+    const res = await request(app)
+      .delete("/api/reviews/missing")
+      .set("Origin", ORIGIN)
+      .set("Cookie", SESSION_COOKIE)
+      .set("X-CSRF-Token", CSRF_TOKEN);
+
+    expect(res.status).toBe(404);
+    expect(res.body.success).toBe(false);
+    expect(res.body.message).toBe("Review not found");
     expect(reviewService.deleteReview).not.toHaveBeenCalled();
   });
 });
