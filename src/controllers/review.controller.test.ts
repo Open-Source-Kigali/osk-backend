@@ -26,15 +26,14 @@ vi.mock("../services/auth.service", () => ({
   },
 }));
 
-vi.mock("../utils/cloudinary-upload", () => ({
-  uploadBuffer: vi.fn(),
-  destroyImage: vi.fn(),
+vi.mock("../services/cloudinary.service", () => ({
+  default: { uploadBuffer: vi.fn(), destroyImage: vi.fn() },
 }));
 
 import app from "../app";
 import reviewService from "../services/review.service";
 import authService from "../services/auth.service";
-import { uploadBuffer } from "../utils/cloudinary-upload";
+import cloudinaryService from "../services/cloudinary.service";
 import { UNSUPPORTED_IMAGE_TYPE_MESSAGE } from "../middlewares/upload.middleware";
 
 const ORIGIN = "http://localhost:5173";
@@ -135,7 +134,7 @@ describe("GET /api/reviews/:id", () => {
 
 describe("POST /api/reviews", () => {
   it("submits a valid image as a pending review", async () => {
-    vi.mocked(uploadBuffer).mockResolvedValue({
+    vi.mocked(cloudinaryService.uploadBuffer).mockResolvedValue({
       secure_url: "https://example.com/aline.png",
       public_id: "reviews/aline",
     });
@@ -174,7 +173,7 @@ describe("POST /api/reviews", () => {
       "Moderation status cannot be set by the client",
     );
     expect(reviewService.addReview).not.toHaveBeenCalled();
-    expect(uploadBuffer).not.toHaveBeenCalled();
+    expect(cloudinaryService.uploadBuffer).not.toHaveBeenCalled();
   });
 
   it("keeps rejecting unsupported uploads such as SVG", async () => {
@@ -214,7 +213,7 @@ describe("POST /api/admin/reviews", () => {
 
   it("creates a pending admin review and keeps it unpublished", async () => {
     mockValidAdminSession();
-    vi.mocked(uploadBuffer).mockResolvedValue({
+    vi.mocked(cloudinaryService.uploadBuffer).mockResolvedValue({
       secure_url: "https://example.com/aline.png",
       public_id: "reviews/aline",
     });

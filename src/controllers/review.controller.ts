@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import reviewService from "../services/review.service";
 import response from "../utils/response";
 import { Review, ReviewStatus } from "../generated/prisma/client";
-import { destroyImage, uploadBuffer } from "../utils/cloudinary-upload";
+import cloudinaryService from "../services/cloudinary.service";
 import trimStrings from "../utils/trim-strings";
 import { parseRequestBody } from "../utils/validation";
 import {
@@ -142,7 +142,10 @@ async function createPendingReview(
 
   let publicId: string | undefined;
   try {
-    const uploaded = await uploadBuffer(req.file.buffer, FOLDER);
+    const uploaded = await cloudinaryService.uploadBuffer(
+      req.file.buffer,
+      FOLDER,
+    );
     publicId = uploaded.public_id;
 
     const newReview = await reviewService.addReview({
@@ -160,7 +163,7 @@ async function createPendingReview(
       "Review submitted for moderation",
     );
   } catch (err) {
-    if (publicId) await destroyImage(publicId);
+    if (publicId) await cloudinaryService.destroyImage(publicId);
     next(err);
   }
 }
@@ -198,7 +201,10 @@ async function updateReview(
     if (data.message !== undefined) update.message = data.message;
 
     if (req.file) {
-      const uploaded = await uploadBuffer(req.file.buffer, FOLDER);
+      const uploaded = await cloudinaryService.uploadBuffer(
+        req.file.buffer,
+        FOLDER,
+      );
       newPublicId = uploaded.public_id;
       update.profileUrl = uploaded.secure_url;
       update.profilePublicId = uploaded.public_id;
@@ -210,7 +216,7 @@ async function updateReview(
     );
 
     if (req.file && existing.profilePublicId) {
-      await destroyImage(existing.profilePublicId);
+      await cloudinaryService.destroyImage(existing.profilePublicId);
     }
 
     response.success(
@@ -220,7 +226,7 @@ async function updateReview(
       "Review updated successfully",
     );
   } catch (err) {
-    if (newPublicId) await destroyImage(newPublicId);
+    if (newPublicId) await cloudinaryService.destroyImage(newPublicId);
     next(err);
   }
 }
@@ -235,7 +241,8 @@ async function deleteReview(
     if (!existing) return response.failure(res, "Review not found", 404);
 
     await reviewService.deleteReview(req.params.id);
-    if (existing.profilePublicId) await destroyImage(existing.profilePublicId);
+    if (existing.profilePublicId)
+      await cloudinaryService.destroyImage(existing.profilePublicId);
     response.success(res, null, 204, "Review deleted successfully");
   } catch (err) {
     next(err);
