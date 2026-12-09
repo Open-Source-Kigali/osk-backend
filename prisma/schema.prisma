@@ -190,3 +190,30 @@ model Project {
 
   @@unique([repoOwner, repoName])
 }
+
+/// One row per page view. No IP or user agent is stored: `visitor` is a hash
+/// that rotates daily, so it counts unique visitors per day without tracking anyone.
+model PageView {
+  id        String   @id @default(uuid())
+  path      String
+  referrer  String?
+  visitor   String
+  mobile    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model Photo {
+  id            String   @id @default(uuid())
+  imageUrl      String
+  imagePublicId String
+  alt           String
+  focusX        Float    @default(0.5)
+  focusY        Float    @default(0.5)
+  position      Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([position])
+}

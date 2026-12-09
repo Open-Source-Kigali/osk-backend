@@ -48,6 +48,8 @@ servers:
 
 tags:
   - name: Health
+  - name: Insights
+  - name: Photos
   - name: Auth
   - name: Members
   - name: Events
@@ -1191,6 +1193,113 @@ paths:
         "409": { $ref: "#/components/responses/Conflict" }
         "500": { $ref: "#/components/responses/InternalError" }
 
+  /photos:
+    get:
+      tags: [Photos]
+      summary: List the home page photos in display order
+      responses:
+        "200": { description: Photos, ordered by position }
+    post:
+      tags: [Photos]
+      summary: Add a photo (admin)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, alt]
+              properties:
+                file: { type: string, format: binary }
+                alt: { type: string, maxLength: 160 }
+                focusX: { type: number, minimum: 0, maximum: 1, default: 0.5 }
+                focusY: { type: number, minimum: 0, maximum: 1, default: 0.5 }
+      responses:
+        "201": { description: Created }
+        "400": { description: Missing image or invalid fields }
+        "401": { description: Not signed in }
+  /photos/order:
+    put:
+      tags: [Photos]
+      summary: Save the display order (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids]
+              properties:
+                ids: { type: array, items: { type: string, format: uuid } }
+      responses:
+        "200": { description: Photos in their new order }
+  /photos/{id}:
+    patch:
+      tags: [Photos]
+      summary: Edit alt text or focus point (admin)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                alt: { type: string }
+                focusX: { type: number, minimum: 0, maximum: 1 }
+                focusY: { type: number, minimum: 0, maximum: 1 }
+      responses:
+        "200": { description: Updated }
+        "404": { description: Not found }
+    delete:
+      tags: [Photos]
+      summary: Remove a photo and its stored image (admin)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Deleted }
+        "404": { description: Not found }
+  /visits:
+    post:
+      tags: [Insights]
+      summary: Record a page view
+      description: >
+        Called by the site on each route change. Requires a trusted Origin and shares the public rate limit.
+        No IP or user agent is stored; visitors are counted with a hash that rotates daily. Bots are ignored.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path]
+              properties:
+                path:
+                  {
+                    type: string,
+                    example: /projects,
+                    description: Must start with /. Query strings are dropped.,
+                  }
+                referrer:
+                  {
+                    type: string,
+                    nullable: true,
+                    description: Only the host is kept.,
+                  }
+      responses:
+        "204": { description: Recorded, or ignored as a bot }
+        "400": { description: Invalid path }
+        "403": { description: Origin not allowed }
+  /admin/insights:
+    get:
+      tags: [Insights]
+      summary: Admin dashboard metrics
+      description: Traffic for the last 30 days, community growth, inbox backlog, upcoming events and repo health.
+      security:
+        - sessionCookie: []
+      responses:
+        "200": { description: Insights fetched successfully }
+        "401": { description: No valid admin session }
   /stats:
     get:
       tags: [Stats]
