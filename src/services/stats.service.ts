@@ -1,4 +1,6 @@
+import { env } from "../config/env";
 import { prisma } from "../config/prisma";
+import { ReviewStatus } from "../generated/prisma/client";
 import { gh } from "./github.service";
 
 const OSK_REPOS = [
@@ -10,8 +12,6 @@ const OSK_REPOS = [
   "documentation",
   "HeathTech",
 ];
-
-const MEMBERS_OFFSET = 150;
 
 const BOT_SUFFIX = "[bot]";
 
@@ -42,7 +42,7 @@ async function getStats() {
       prisma.project.count(),
       prisma.event.count(),
       prisma.partner.count(),
-      prisma.review.count(),
+      prisma.review.count({ where: { status: ReviewStatus.APPROVED } }),
       prisma.project.aggregate({ _sum: { ghPullRequests: true } }),
     ]);
 
@@ -50,7 +50,7 @@ async function getStats() {
 
   return {
     contributors,
-    members: members + MEMBERS_OFFSET,
+    members: members + env.statsMembersOffset,
     projects,
     events,
     partners,
